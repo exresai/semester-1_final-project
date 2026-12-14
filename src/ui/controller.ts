@@ -7,10 +7,12 @@ import { isCategory } from '../models/guards.ts'
 import { CATEGORY_LABELS, FEATURE_LABEL } from '../domain/catalog.ts'
 import { isRecord, parseBookingForm } from '../domain/validation.ts'
 import { saveDraft, loadDraft, removeDraft } from '../storage/draft.ts'
+import { saveFilters, loadFilters, removeFilters } from '../storage/filters.ts'
 
 const catalogList = find<HTMLDivElement>('#catalog-list')
 const catalogCount = find<HTMLParagraphElement>('#catalog-count')
 const catalogStatus = find<HTMLParagraphElement>('#catalog-status')
+const filtersStatus = find<HTMLParagraphElement>('#filters-status')
 
 const reload = find<HTMLButtonElement>('#reload')
 const search = find<HTMLInputElement>('#search')
@@ -349,9 +351,40 @@ async function loadCatalog(): Promise<void> {
     }
 }
 
+function persistFilters(): void {
+    try {
+        saveFilters({
+            query: state.query,
+            category: state.category,
+        })
+
+        filtersStatus.textContent = ''
+    } catch (error) {
+        filtersStatus.textContent =
+            `Не удалось сохранить фильтры. ${reason(error)}`
+    }
+}
+
+function restoreFilters(): void {
+    try {
+        const filters = loadFilters()
+
+        if (filters === null) return
+
+        state.query = filters.query
+        state.category = filters.category
+
+        search.value = filters.query
+        category.value = filters.category
+    } catch (error) {
+        filtersStatus.textContent = `Не удалось восстановить фильтры. ${reason(error)}`
+    }
+}
+
 function handleSearch(): void {
     state.query = search.value
 
+    persistFilters()
     renderCatalog()
 }
 
@@ -364,6 +397,7 @@ function handleCategory(): void {
 
     state.category = value
 
+    persistFilters()
     renderCatalog()
 }
 
@@ -373,6 +407,13 @@ function clearFilters(): void {
 
     search.value = ''
     category.value = 'all'
+
+    try {
+        removeFilters()
+        filtersStatus.textContent = ''
+    } catch (error) {
+        filtersStatus.textContent = `Не удалось удалить сохранённые фильтры. ${reason(error)}`
+    }
 
     renderCatalog()
 }
@@ -648,6 +689,7 @@ export function startApp(): void {
     saveDraftButton.addEventListener('click', handleSaveDraft)
     clearFormButton.addEventListener('click', handleClearForm)
 
+    restoreFilters()
     restoreDraft()
     void loadCatalog()
 }

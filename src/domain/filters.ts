@@ -10,6 +10,7 @@ export function filterItems(
 
     return items.filter(item => {
         const matchesQuery = item.title.toLowerCase().includes(normalizedQuery)
+
         const matchesCategory = category === 'all' || item.category === category
 
         return matchesQuery && matchesCategory
