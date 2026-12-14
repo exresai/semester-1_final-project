@@ -88,3 +88,34 @@ export function validateBookingInput(value: unknown): ValidationResult {
         },
     }
 }
+
+export function parseQuantity(value: unknown): number | null {
+    if (typeof value !== 'string') {
+        return null
+    }
+
+    const trimmed = value.trim()
+
+    if (trimmed === '' || !/^\d+$/.test(trimmed)) {
+        return null
+    }
+
+    const quantity = Number(trimmed)
+
+    return isValidQuantity(quantity) ? quantity : null
+}
+
+export function parseBookingForm(
+    formData: FormData,
+    itemId: string | null,
+): ValidationResult {
+    const quantity = parseQuantity(formData.get('quantity'))
+
+    return validateBookingInput({
+        itemId,
+        name: formData.get('name'),
+        email: formData.get('email'),
+        quantity,
+        comment: formData.get('comment') ?? undefined,
+    })
+}
