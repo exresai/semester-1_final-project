@@ -1,9 +1,9 @@
-import { readFile, writeFile, rename, rm, unlink } from 'node:fs/promises'
+import { readFile, writeFile, rename, rm, unlink, mkdir, stat } from 'node:fs/promises'
 import type { Item, Booking } from '../src/models/types.ts'
 import { isItem, isBooking } from '../src/models/guards.ts'
 import { isRecord } from '../src/domain/validation.ts'
 import { getFreeSeats } from '../src/domain/availability.ts'
-import { dataFile, failFile } from './paths.ts'
+import { dataDir, dataFile, seedFile, failFile } from './paths.ts'
 
 export interface StoreData {
     items: Item[]
@@ -112,4 +112,38 @@ export const store = {
 
             return result
         }),
+}
+
+async function readSeed(): Promise<StoreData> {
+    const content = await readFile(seedFile, 'utf8')
+    const parsed: unknown = JSON.parse(content)
+
+    return parseStore(parsed)
+}
+
+export async function initializeStore(): Promise<void> {
+    await mkdir(dataDir, { recursive: true })
+
+    try {
+        await stat(dataFile)
+        return
+    } catch (error) {
+        if (!isRecord(error) || error.code !== 'ENOENT') {
+            throw error
+        }
+    }
+
+    const seed = await readSeed()
+
+    await write(seed)
+
+    console.log('Хранилище инициализировано.')
+}
+
+export async function resetStore(): Promise<void> {
+    const seed = await readSeed()
+
+    await mkdir(dataDir, { recursive: true })
+    await rm(failFile, { force: true })
+    await write(seed)
 }
