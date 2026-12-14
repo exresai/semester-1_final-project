@@ -1,0 +1,19 @@
+{
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        "lib": [
+            "ES2022"
+        ],
+        "module": "NodeNext",
+        "moduleResolution": "NodeNext",
+        "allowImportingTsExtensions": true,
+        "types": [
+            "node"
+        ]
+    },
+    "include": [
+        "./**/*.ts",
+        "../src/models/**/*.ts",
+        "../src/domain/**/*.ts"
+    ]
+}
