@@ -1,9 +1,9 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile, rename, rm, unlink } from 'node:fs/promises'
 import type { Item, Booking } from '../src/models/types.ts'
 import { isItem, isBooking } from '../src/models/guards.ts'
 import { isRecord } from '../src/domain/validation.ts'
 import { getFreeSeats } from '../src/domain/availability.ts'
-import { dataFile } from './paths.ts'
+import { dataFile, failFile } from './paths.ts'
 
 export interface StoreData {
     items: Item[]
@@ -56,4 +56,41 @@ async function read(): Promise<StoreData> {
     const parsed: unknown = JSON.parse(content)
 
     return parseStore(parsed)
+}
+
+async function write(data: StoreData): Promise<void> {
+    parseStore(data)
+
+    try {
+        await unlink(failFile)
+        throw new Error('Учебный отказ записи.')
+    } catch (error) {
+        if (!isRecord(error) || error.code !== 'ENOENT') {
+            throw error
+        }
+    }
+
+    const temporary = dataFile + '.tmp'
+
+    try {
+        await writeFile(
+            temporary,
+            JSON.stringify(data, null, 2) + '\n',
+            'utf8',
+        )
+        await rename(temporary, dataFile)
+    } catch (error) {
+        await rm(temporary, { force: true }).catch(() => undefined)
+        throw error
+    }
+}
+
+let tail: Promise<unknown> = Promise.resolve()
+
+function serial<T>(action: () => Promise<T>): Promise<T> {
+    const next = tail.then(action)
+
+    tail = next.catch(() => undefined)
+
+    return next
 }
