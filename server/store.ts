@@ -94,3 +94,22 @@ function serial<T>(action: () => Promise<T>): Promise<T> {
 
     return next
 }
+
+export const store = {
+    list: (): Promise<StoreData> => serial(read),
+
+    edit: <T>(
+        change: (draft: StoreData) => T | Promise<T>,
+    ): Promise<T> =>
+        serial(async () => {
+            const draft = await read()
+            const before = JSON.stringify(draft)
+            const result = await change(draft)
+
+            if (JSON.stringify(draft) !== before) {
+                await write(draft)
+            }
+
+            return result
+        }),
+}
