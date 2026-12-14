@@ -1,7 +1,7 @@
 import type { Booking } from '../src/models/types.ts'
 import { store } from './store.ts'
 import { randomUUID } from 'node:crypto'
-import { validateBookingInput } from '../src/domain/validation.ts'
+import { isRecord, validateBookingInput } from '../src/domain/validation.ts'
 import { getFreeSeats } from '../src/domain/availability.ts'
 import { HttpError } from './http.ts'
 
@@ -53,6 +53,32 @@ export async function createBooking(body: unknown): Promise<Booking> {
         }
 
         draft.bookings.push(booking)
+
+        return booking
+    })
+}
+
+export async function cancelBooking(
+    id: string,
+    body: unknown,
+): Promise<Booking> {
+    if (!isRecord(body) || Object.keys(body).length !== 1 || body.status !== 'cancelled'
+    ) {
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Для отмены заявки необходимо передать только status: cancelled.')
+    }
+
+    return store.edit(draft => {
+        const booking = draft.bookings.find(booking => booking.id === id)
+
+        if (!booking) {
+            throw new HttpError(404, 'NOT_FOUND', 'Заявка не найдена.')
+        }
+
+        if (booking.status === 'cancelled') {
+            return booking
+        }
+
+        booking.status = 'cancelled'
 
         return booking
     })
