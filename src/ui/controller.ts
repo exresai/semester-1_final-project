@@ -1,5 +1,5 @@
 import type { ItemWithRemaining, Booking, BookingInput } from '../models/types.ts'
-import { getItems, getItem, getBookings, createBooking } from '../api/client.ts'
+import { getItems, getItem, getBookings, createBooking, cancelBooking } from '../api/client.ts'
 import { ItemCard } from '../components/item-card.ts'
 import { filterItems } from '../domain/filters.ts'
 import type { CategoryFilter } from '../domain/catalog.ts'
@@ -103,6 +103,18 @@ function setBusy(value: boolean): void {
     reload.disabled = value
 
     updateFormControls()
+
+    const buttons = bookingsList.querySelectorAll<HTMLButtonElement>(
+        '[data-cancel-id]',
+    )
+
+    for (const button of buttons) {
+        const booking = state.bookings.find(
+            booking => booking.id === button.dataset.cancelId,
+        )
+
+        button.disabled = value || !booking || booking.status === 'cancelled'
+    }
 }
 
 function renderCatalog(): void {
@@ -256,6 +268,17 @@ function renderBookings(): void {
             card.append(comment)
         }
 
+        const cancelButton = document.createElement('button')
+
+        cancelButton.type = 'button'
+        cancelButton.className = 'history__cancel'
+        cancelButton.dataset.testid = 'cancel-booking'
+        cancelButton.dataset.cancelId = booking.id
+
+        cancelButton.textContent = booking.status === 'cancelled' ? 'Отменена' : 'Отменить'
+        cancelButton.disabled = state.busy || booking.status === 'cancelled'
+
+        card.append(cancelButton)
         bookingsList.append(card)
     }
 }
@@ -461,6 +484,43 @@ async function submitBooking(): Promise<void> {
     }
 }
 
+async function submitCancel(id: string): Promise<void> {
+    if (state.busy) return
+
+    const booking = state.bookings.find(booking => booking.id === id)
+
+    if (!booking || booking.status === 'cancelled') return
+
+    setBusy(true)
+
+    historyStatus.textContent = 'Отменяем заявку…'
+    historyStatus.classList.remove('error')
+
+    try {
+        const updated = await cancelBooking(id)
+
+        state.bookings = state.bookings.map(booking =>
+            booking.id === updated.id ? updated : booking,
+        )
+
+        renderBookings()
+
+        try {
+            await refreshAfterMutation()
+
+            historyStatus.textContent = 'Заявка успешно отменена.'
+        } catch (error) {
+            historyStatus.textContent = `Заявка отменена, но не удалось обновить данные. ${reason(error)} Нажмите «Обновить данные».`
+            historyStatus.classList.add('error')
+        }
+    } catch (error) {
+        historyStatus.textContent = `Не удалось отменить заявку. ${reason(error)}`
+        historyStatus.classList.add('error')
+    } finally {
+        setBusy(false)
+    }
+}
+
 export function startApp(): void {
     search.addEventListener('input', handleSearch)
     category.addEventListener('change', handleCategory)
@@ -484,6 +544,16 @@ export function startApp(): void {
         event.preventDefault()
 
         void submitBooking()
+    })
+
+    bookingsList.addEventListener('click', event => {
+        if (!(event.target instanceof HTMLButtonElement)) return
+
+        const id = event.target.dataset.cancelId
+
+        if (id) {
+            void submitCancel(id)
+        }
     })
 
     void loadCatalog()
