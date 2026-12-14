@@ -1,5 +1,9 @@
 import type { Booking } from '../src/models/types.ts'
 import { store } from './store.ts'
+import { randomUUID } from 'node:crypto'
+import { validateBookingInput } from '../src/domain/validation.ts'
+import { getFreeSeats } from '../src/domain/availability.ts'
+import { HttpError } from './http.ts'
 
 export async function listBookings(): Promise<Booking[]> {
     const { bookings } = await store.list()
@@ -12,5 +16,44 @@ export async function listBookings(): Promise<Booking[]> {
         }
 
         return a.id.localeCompare(b.id)
+    })
+}
+
+export async function createBooking(body: unknown): Promise<Booking> {
+    const result = validateBookingInput(body)
+
+    if (!result.ok) {
+        throw new HttpError(400, 'VALIDATION_ERROR', result.message)
+    }
+
+    const input = result.data
+
+    return store.edit(draft => {
+        const item = draft.items.find(item => item.id === input.itemId)
+
+        if (!item) {
+            throw new HttpError(404, 'NOT_FOUND', 'Тренировка не найдена.')
+        }
+
+        const remaining = getFreeSeats(item, draft.bookings)
+
+        if (input.quantity > remaining) {
+            throw new HttpError(409, 'CAPACITY_EXCEEDED', `Недостаточно свободных мест. Доступно: ${remaining}.`)
+        }
+
+        const booking: Booking = {
+            id: randomUUID(),
+            itemId: input.itemId,
+            name: input.name,
+            email: input.email,
+            quantity: input.quantity,
+            comment: input.comment,
+            status: 'active',
+            createdAt: new Date().toISOString(),
+        }
+
+        draft.bookings.push(booking)
+
+        return booking
     })
 }
