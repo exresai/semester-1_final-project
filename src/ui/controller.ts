@@ -1,5 +1,5 @@
-import type { ItemWithRemaining } from '../models/types.ts'
-import { getItems, getItem } from '../api/client.ts'
+import type { ItemWithRemaining, Booking } from '../models/types.ts'
+import { getItems, getItem, getBookings } from '../api/client.ts'
 import { ItemCard } from '../components/item-card.ts'
 import { filterItems } from '../domain/filters.ts'
 import type { CategoryFilter } from '../domain/catalog.ts'
@@ -16,6 +16,8 @@ const category = find<HTMLSelectElement>('#category')
 const resetFilters = find<HTMLButtonElement>('#reset-filters')
 const itemDetails = find<HTMLDivElement>('#item-details')
 const selectedItem = find<HTMLParagraphElement>('#selected-item')
+const bookingsList = find<HTMLDivElement>('#bookings-list')
+const historyStatus = find<HTMLParagraphElement>('#history-status')
 
 function find<T extends HTMLElement>(selector: string): T {
     const element = document.querySelector<T>(selector)
@@ -34,6 +36,8 @@ interface AppState {
     category: CategoryFilter
     busy: boolean
     loaded: boolean
+    bookings: Booking[]
+    bookingsLoaded: boolean
 }
 
 const state: AppState = {
@@ -43,6 +47,8 @@ const state: AppState = {
     category: 'all',
     busy: false,
     loaded: false,
+    bookings: [],
+    bookingsLoaded: false
 }
 
 function reason(error: unknown): string {
@@ -177,6 +183,65 @@ async function selectItem(id: string): Promise<void> {
     }
 }
 
+function renderBookings(): void {
+    bookingsList.replaceChildren()
+
+    for (const booking of state.bookings) {
+        const card = document.createElement('article')
+        card.className = 'history__card'
+        card.dataset.bookingId = booking.id
+        card.dataset.testid = 'booking-card'
+
+        const item = state.items.find(item => item.id === booking.itemId)
+
+        const title = document.createElement('h3')
+        title.textContent = item?.title ?? booking.itemId
+
+        const name = document.createElement('p')
+        name.textContent = `Участник: ${booking.name}`
+
+        const quantity = document.createElement('p')
+        quantity.textContent = `Количество мест: ${booking.quantity}`
+
+        const status = document.createElement('p')
+        status.className = `history__status history__status--${booking.status}`
+
+        status.textContent = booking.status === 'active' ? 'Статус: Активна' : 'Статус: Отменена'
+
+        card.append(title, name, quantity, status)
+
+        if (booking.comment !== '') {
+            const comment = document.createElement('p')
+            comment.textContent = `Комментарий: ${booking.comment}`
+            card.append(comment)
+        }
+
+        bookingsList.append(card)
+    }
+}
+
+async function loadBookings(): Promise<void> {
+    historyStatus.textContent = 'Загружаем заявки…'
+    historyStatus.classList.remove('error')
+
+    try {
+        state.bookings = await getBookings()
+        state.bookingsLoaded = true
+
+        renderBookings()
+
+        historyStatus.textContent = state.bookings.length === 0
+            ? 'Заявок пока нет.'
+            : `Всего заявок: ${state.bookings.length}`
+    } catch (error) {
+        const explanation = state.bookingsLoaded ? 'Показаны последние полученные данные.' : 'Попробуйте обновить данные.'
+
+        historyStatus.textContent = `Не удалось загрузить заявки. ${reason(error)} ${explanation}`
+
+        historyStatus.classList.add('error')
+    }
+}
+
 async function loadCatalog(): Promise<void> {
     if (state.busy) return
 
@@ -201,7 +266,11 @@ async function loadCatalog(): Promise<void> {
             true,
         )
     } finally {
-        setBusy(false)
+        try {
+            await loadBookings()
+        } finally {
+            setBusy(false)
+        }
     }
 }
 
