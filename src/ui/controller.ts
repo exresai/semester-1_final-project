@@ -1,5 +1,5 @@
 import type { ItemWithRemaining, Booking, BookingInput } from '../models/types.ts'
-import { getItems, getItem, getBookings } from '../api/client.ts'
+import { getItems, getItem, getBookings, createBooking } from '../api/client.ts'
 import { ItemCard } from '../components/item-card.ts'
 import { filterItems } from '../domain/filters.ts'
 import type { CategoryFilter } from '../domain/catalog.ts'
@@ -398,6 +398,69 @@ function readBookingInput(): BookingInput | null {
     return result.data
 }
 
+async function refreshAfterMutation(): Promise<void> {
+    const [items, bookings] = await Promise.all([
+        getItems(),
+        getBookings(),
+    ])
+
+    state.items = items
+    state.bookings = bookings
+    state.loaded = true
+    state.bookingsLoaded = true
+
+    renderCatalog()
+    renderDetails()
+    renderBookings()
+
+    historyStatus.textContent = `Всего заявок: ${bookings.length}`
+    historyStatus.classList.remove('error')
+
+    showCatalogStatus('Данные обновлены.')
+}
+
+async function submitBooking(): Promise<void> {
+    if (state.busy || submitButton.disabled) return
+
+    const input = readBookingInput()
+
+    if (input === null) return
+
+    setBusy(true)
+    showBookingStatus('Создаём заявку…')
+
+    try {
+        const booking = await createBooking(input)
+
+        state.bookings = [booking, ...state.bookings]
+
+        form.reset()
+        quantityInput.value = '1'
+
+        renderBookings()
+
+        historyStatus.textContent = `Всего заявок: ${state.bookings.length}`
+
+        showBookingStatus('Заявка успешно создана.')
+
+        try {
+            await refreshAfterMutation()
+        } catch (error) {
+            showBookingStatus(
+                `Заявка сохранена, но не удалось обновить данные. ${reason(error)} Нажмите «Обновить данные».`,
+                true,
+            )
+        }
+    } catch (error) {
+        showBookingStatus(
+            `Не удалось создать заявку. ${reason(error)}`,
+            true,
+        )
+    } finally {
+        setBusy(false)
+    }
+}
+
 export function startApp(): void {
     search.addEventListener('input', handleSearch)
     category.addEventListener('change', handleCategory)
@@ -420,13 +483,7 @@ export function startApp(): void {
     form.addEventListener('submit', event => {
         event.preventDefault()
 
-        if (state.busy || submitButton.disabled) return
-
-        const input = readBookingInput()
-
-        if (input === null) return
-
-        showBookingStatus('Данные корректны. Отправка пока не подключена.')
+        void submitBooking()
     })
 
     void loadCatalog()
