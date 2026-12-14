@@ -1,11 +1,17 @@
 import type { ItemWithRemaining } from '../models/types.ts'
 import { getItems } from '../api/client.ts'
 import { ItemCard } from '../components/item-card.ts'
+import { filterItems } from '../domain/filters.ts'
+import type { CategoryFilter } from '../domain/catalog.ts'
+import { isCategory } from '../models/guards.ts'
 
 const catalogList = find<HTMLDivElement>('#catalog-list')
 const catalogCount = find<HTMLParagraphElement>('#catalog-count')
 const catalogStatus = find<HTMLParagraphElement>('#catalog-status')
 const reload = find<HTMLButtonElement>('#reload')
+const search = find<HTMLInputElement>('#search')
+const category = find<HTMLSelectElement>('#category')
+const resetFilters = find<HTMLButtonElement>('#reset-filters')
 
 function find<T extends HTMLElement>(selector: string): T {
     const element = document.querySelector<T>(selector)
@@ -20,6 +26,8 @@ function find<T extends HTMLElement>(selector: string): T {
 interface AppState {
     items: ItemWithRemaining[]
     selectedItemId: string | null
+    query: string
+    category: CategoryFilter
     busy: boolean
     loaded: boolean
 }
@@ -27,6 +35,8 @@ interface AppState {
 const state: AppState = {
     items: [],
     selectedItemId: null,
+    query: '',
+    category: 'all',
     busy: false,
     loaded: false,
 }
@@ -48,7 +58,27 @@ function setBusy(value: boolean): void {
 function renderCatalog(): void {
     catalogList.replaceChildren()
 
-    for (const item of state.items) {
+    const filteredItems = filterItems(
+        state.items,
+        state.query,
+        state.category,
+    )
+
+    catalogCount.textContent = `Найдено: ${filteredItems.length} из ${state.items.length}`
+
+    if (filteredItems.length === 0) {
+        if (state.loaded) {
+            const message = document.createElement('p')
+
+            message.textContent = state.items.length === 0 ? 'Каталог тренировок пуст.' : 'Тренировки не найдены. Измените запрос или сбросьте фильтры.'
+
+            catalogList.append(message)
+        }
+
+        return
+    }
+
+    for (const item of filteredItems) {
         const card = new ItemCard()
 
         card.item = item
@@ -57,8 +87,6 @@ function renderCatalog(): void {
 
         catalogList.append(card)
     }
-
-    catalogCount.textContent = `Найдено: ${state.items.length}`
 }
 
 async function loadCatalog(): Promise<void> {
@@ -88,7 +116,39 @@ async function loadCatalog(): Promise<void> {
     }
 }
 
+function handleSearch(): void {
+    state.query = search.value
+
+    renderCatalog()
+}
+
+function handleCategory(): void {
+    const value = category.value
+
+    if (value !== 'all' && !isCategory(value)) {
+        return
+    }
+
+    state.category = value
+
+    renderCatalog()
+}
+
+function clearFilters(): void {
+    state.query = ''
+    state.category = 'all'
+
+    search.value = ''
+    category.value = 'all'
+
+    renderCatalog()
+}
+
 export function startApp(): void {
+    search.addEventListener('input', handleSearch)
+    category.addEventListener('change', handleCategory)
+    resetFilters.addEventListener('click', clearFilters)
+
     reload.addEventListener('click', () => {
         void loadCatalog()
     })
