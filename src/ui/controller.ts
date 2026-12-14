@@ -1,23 +1,51 @@
-import type { ItemWithRemaining, Booking } from '../models/types.ts'
+import type { ItemWithRemaining, Booking, BookingInput } from '../models/types.ts'
 import { getItems, getItem, getBookings } from '../api/client.ts'
 import { ItemCard } from '../components/item-card.ts'
 import { filterItems } from '../domain/filters.ts'
 import type { CategoryFilter } from '../domain/catalog.ts'
 import { isCategory } from '../models/guards.ts'
 import { CATEGORY_LABELS, FEATURE_LABEL } from '../domain/catalog.ts'
-import { isRecord } from '../domain/validation.ts'
+import { isRecord, parseBookingForm } from '../domain/validation.ts'
 
 const catalogList = find<HTMLDivElement>('#catalog-list')
 const catalogCount = find<HTMLParagraphElement>('#catalog-count')
 const catalogStatus = find<HTMLParagraphElement>('#catalog-status')
+
 const reload = find<HTMLButtonElement>('#reload')
 const search = find<HTMLInputElement>('#search')
 const category = find<HTMLSelectElement>('#category')
+
 const resetFilters = find<HTMLButtonElement>('#reset-filters')
 const itemDetails = find<HTMLDivElement>('#item-details')
 const selectedItem = find<HTMLParagraphElement>('#selected-item')
+
 const bookingsList = find<HTMLDivElement>('#bookings-list')
+
 const historyStatus = find<HTMLParagraphElement>('#history-status')
+
+const form = find<HTMLFormElement>('#booking-form')
+const bookingFields = find<HTMLFieldSetElement>('#booking-fields')
+const submitButton = find<HTMLButtonElement>('#submit-booking')
+const bookingStatus = find<HTMLParagraphElement>('#booking-status')
+
+const nameInput = find<HTMLInputElement>('#name')
+const emailInput = find<HTMLInputElement>('#email')
+const quantityInput = find<HTMLInputElement>('#quantity')
+const commentInput = find<HTMLTextAreaElement>('#comment')
+
+const formFields = {
+    name: nameInput,
+    email: emailInput,
+    quantity: quantityInput,
+    comment: commentInput,
+}
+
+const formErrors = {
+    name: find<HTMLParagraphElement>('#name-error'),
+    email: find<HTMLParagraphElement>('#email-error'),
+    quantity: find<HTMLParagraphElement>('#quantity-error'),
+    comment: find<HTMLParagraphElement>('#comment-error'),
+}
 
 function find<T extends HTMLElement>(selector: string): T {
     const element = document.querySelector<T>(selector)
@@ -60,9 +88,21 @@ function showCatalogStatus(text: string, isError = false): void {
     catalogStatus.classList.toggle('error', isError)
 }
 
+function updateFormControls(): void {
+    const hasSelectedItem = state.items.some(
+        item => item.id === state.selectedItemId,
+    )
+
+    bookingFields.disabled = state.busy
+
+    submitButton.disabled = state.busy || !state.loaded || !hasSelectedItem
+}
+
 function setBusy(value: boolean): void {
     state.busy = value
     reload.disabled = value
+
+    updateFormControls()
 }
 
 function renderCatalog(): void {
@@ -302,6 +342,62 @@ function clearFilters(): void {
     renderCatalog()
 }
 
+type FormField = keyof typeof formFields
+
+function showBookingStatus(
+    text: string,
+    isError = false,
+): void {
+    bookingStatus.textContent = text
+    bookingStatus.classList.toggle('error', isError)
+}
+
+function showFieldError(
+    field: FormField,
+    message: string,
+): void {
+    formErrors[field].textContent = message
+    formFields[field].setAttribute('aria-invalid', 'true')
+}
+
+function clearFieldError(field: FormField): void {
+    formErrors[field].textContent = ''
+    formFields[field].removeAttribute('aria-invalid')
+}
+
+function clearFormErrors(): void {
+    clearFieldError('name')
+    clearFieldError('email')
+    clearFieldError('quantity')
+    clearFieldError('comment')
+
+    showBookingStatus('')
+}
+
+function readBookingInput(): BookingInput | null {
+    clearFormErrors()
+
+    const result = parseBookingForm(
+        new FormData(form),
+        state.selectedItemId,
+    )
+
+    if (!result.ok) {
+        const field = result.field
+
+        if (field === 'name' || field === 'email' || field === 'quantity' || field === 'comment') {
+            showFieldError(field, result.message)
+            formFields[field].focus()
+        } else {
+            showBookingStatus(result.message, true)
+        }
+
+        return null
+    }
+
+    return result.data
+}
+
 export function startApp(): void {
     search.addEventListener('input', handleSearch)
     category.addEventListener('change', handleCategory)
@@ -319,6 +415,18 @@ export function startApp(): void {
         if (isRecord(detail) && typeof detail.id === 'string') {
             void selectItem(detail.id)
         }
+    })
+
+    form.addEventListener('submit', event => {
+        event.preventDefault()
+
+        if (state.busy || submitButton.disabled) return
+
+        const input = readBookingInput()
+
+        if (input === null) return
+
+        showBookingStatus('Данные корректны. Отправка пока не подключена.')
     })
 
     void loadCatalog()
