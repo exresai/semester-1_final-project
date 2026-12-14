@@ -6,6 +6,7 @@ import type { CategoryFilter } from '../domain/catalog.ts'
 import { isCategory } from '../models/guards.ts'
 import { CATEGORY_LABELS, FEATURE_LABEL } from '../domain/catalog.ts'
 import { isRecord, parseBookingForm } from '../domain/validation.ts'
+import { saveDraft, loadDraft, removeDraft } from '../storage/draft.ts'
 
 const catalogList = find<HTMLDivElement>('#catalog-list')
 const catalogCount = find<HTMLParagraphElement>('#catalog-count')
@@ -26,6 +27,8 @@ const historyStatus = find<HTMLParagraphElement>('#history-status')
 const form = find<HTMLFormElement>('#booking-form')
 const bookingFields = find<HTMLFieldSetElement>('#booking-fields')
 const submitButton = find<HTMLButtonElement>('#submit-booking')
+const saveDraftButton = find<HTMLButtonElement>('#save-draft')
+const clearFormButton = find<HTMLButtonElement>('#clear-form')
 const bookingStatus = find<HTMLParagraphElement>('#booking-status')
 
 const nameInput = find<HTMLInputElement>('#name')
@@ -315,6 +318,15 @@ async function loadCatalog(): Promise<void> {
         state.items = await getItems()
         state.loaded = true
 
+        if (state.selectedItemId !== null && !state.items.some(item => item.id === state.selectedItemId)) {
+            state.selectedItemId = null
+
+            showBookingStatus(
+                'Сохранённая тренировка больше недоступна. Выберите другую. Данные формы сохранены.',
+                true,
+            )
+        }
+
         renderCatalog()
         renderDetails()
 
@@ -464,16 +476,25 @@ async function submitBooking(): Promise<void> {
 
         historyStatus.textContent = `Всего заявок: ${state.bookings.length}`
 
-        showBookingStatus('Заявка успешно создана.')
+        const warnings: string[] = []
+
+        try {
+            removeDraft()
+        } catch (error) {
+            warnings.push(`Не удалось удалить черновик. ${reason(error)}`)
+        }
 
         try {
             await refreshAfterMutation()
         } catch (error) {
-            showBookingStatus(
-                `Заявка сохранена, но не удалось обновить данные. ${reason(error)} Нажмите «Обновить данные».`,
-                true,
-            )
+            warnings.push(`Не удалось обновить данные. ${reason(error)} Нажмите «Обновить данные».`)
         }
+
+        showBookingStatus(
+            ['Заявка успешно создана.', ...warnings].join(' '),
+            warnings.length > 0,
+        )
+
     } catch (error) {
         showBookingStatus(
             `Не удалось создать заявку. ${reason(error)}`,
@@ -521,6 +542,74 @@ async function submitCancel(id: string): Promise<void> {
     }
 }
 
+function handleSaveDraft(): void {
+    if (state.busy) return
+
+    try {
+        saveDraft({
+            itemId: state.selectedItemId,
+            name: nameInput.value,
+            email: emailInput.value,
+            quantity: quantityInput.value,
+            comment: commentInput.value,
+        })
+
+        showBookingStatus('Черновик сохранён.')
+    } catch (error) {
+        showBookingStatus(
+            `Не удалось сохранить черновик. ${reason(error)}`,
+            true,
+        )
+    }
+}
+
+function restoreDraft(): void {
+    try {
+        const draft = loadDraft()
+
+        if (draft === null) return
+
+        nameInput.value = draft.name
+        emailInput.value = draft.email
+        quantityInput.value = draft.quantity
+        commentInput.value = draft.comment
+
+        state.selectedItemId = draft.itemId
+
+        showBookingStatus('Черновик восстановлен.')
+    } catch (error) {
+        showBookingStatus(
+            `Не удалось восстановить черновик. ${reason(error)}`,
+            true,
+        )
+    }
+}
+
+function handleClearForm(): void {
+    if (state.busy) return
+
+    form.reset()
+    quantityInput.value = ''
+
+    state.selectedItemId = null
+
+    clearFormErrors()
+    renderCatalog()
+    renderDetails()
+    updateFormControls()
+
+    try {
+        removeDraft()
+
+        showBookingStatus('Форма и черновик очищены.')
+    } catch (error) {
+        showBookingStatus(
+            `Форма очищена, но не удалось удалить черновик. ${reason(error)}`,
+            true,
+        )
+    }
+}
+
 export function startApp(): void {
     search.addEventListener('input', handleSearch)
     category.addEventListener('change', handleCategory)
@@ -556,5 +645,9 @@ export function startApp(): void {
         }
     })
 
+    saveDraftButton.addEventListener('click', handleSaveDraft)
+    clearFormButton.addEventListener('click', handleClearForm)
+
+    restoreDraft()
     void loadCatalog()
 }
