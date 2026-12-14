@@ -1,9 +1,11 @@
 import type { ItemWithRemaining } from '../models/types.ts'
-import { getItems } from '../api/client.ts'
+import { getItems, getItem } from '../api/client.ts'
 import { ItemCard } from '../components/item-card.ts'
 import { filterItems } from '../domain/filters.ts'
 import type { CategoryFilter } from '../domain/catalog.ts'
 import { isCategory } from '../models/guards.ts'
+import { CATEGORY_LABELS, FEATURE_LABEL } from '../domain/catalog.ts'
+import { isRecord } from '../domain/validation.ts'
 
 const catalogList = find<HTMLDivElement>('#catalog-list')
 const catalogCount = find<HTMLParagraphElement>('#catalog-count')
@@ -12,6 +14,8 @@ const reload = find<HTMLButtonElement>('#reload')
 const search = find<HTMLInputElement>('#search')
 const category = find<HTMLSelectElement>('#category')
 const resetFilters = find<HTMLButtonElement>('#reset-filters')
+const itemDetails = find<HTMLDivElement>('#item-details')
+const selectedItem = find<HTMLParagraphElement>('#selected-item')
 
 function find<T extends HTMLElement>(selector: string): T {
     const element = document.querySelector<T>(selector)
@@ -84,8 +88,92 @@ function renderCatalog(): void {
         card.item = item
         card.selected = item.id === state.selectedItemId
         card.dataset.testid = 'item-card'
+        card.dataset.itemId = item.id
 
         catalogList.append(card)
+    }
+}
+
+function renderDetails(): void {
+    itemDetails.replaceChildren()
+
+    const item = state.items.find(
+        item => item.id === state.selectedItemId,
+    )
+
+    if (!item) {
+        const message = document.createElement('p')
+        message.textContent = 'Выберите тренировку из каталога.'
+
+        itemDetails.append(message)
+        selectedItem.textContent = 'Тренировка не выбрана.'
+
+        return
+    }
+
+    const title = document.createElement('h3')
+    title.textContent = item.title
+
+    const category = document.createElement('p')
+    category.textContent = `Категория: ${CATEGORY_LABELS[item.category]}`
+
+    const feature = document.createElement('p')
+    feature.textContent = `${FEATURE_LABEL}: ${item.feature}`
+
+    const description = document.createElement('p')
+    description.textContent = item.description
+
+    const availability = document.createElement('p')
+    availability.textContent = `Свободно мест: ${item.remaining} из ${item.capacity}`
+
+    itemDetails.append(
+        title,
+        category,
+        feature,
+        description,
+        availability,
+    )
+
+    selectedItem.textContent = `Выбрана тренировка: ${item.title}`
+}
+
+async function selectItem(id: string): Promise<void> {
+    if (state.busy || !state.loaded) return
+
+    setBusy(true)
+    showCatalogStatus('Загружаем подробности тренировки…')
+
+    try {
+        const item = await getItem(id)
+
+        state.items = state.items.map(current =>
+            current.id === item.id ? item : current,
+        )
+
+        state.selectedItemId = item.id
+
+        const cards = catalogList.querySelectorAll<ItemCard>('item-card')
+
+        for (const card of cards) {
+            const isSelected = card.dataset.itemId === item.id
+
+            card.selected = isSelected
+
+            if (isSelected) {
+                card.item = item
+            }
+        }
+
+        renderDetails()
+
+        showCatalogStatus('Тренировка выбрана.')
+    } catch (error) {
+        showCatalogStatus(
+            `Не удалось загрузить тренировку. ${reason(error)}`,
+            true,
+        )
+    } finally {
+        setBusy(false)
     }
 }
 
@@ -100,6 +188,7 @@ async function loadCatalog(): Promise<void> {
         state.loaded = true
 
         renderCatalog()
+        renderDetails()
 
         showCatalogStatus(
             state.items.length === 0 ? 'Каталог тренировок пока пуст.' : 'Каталог успешно загружен.',
@@ -151,6 +240,16 @@ export function startApp(): void {
 
     reload.addEventListener('click', () => {
         void loadCatalog()
+    })
+
+    catalogList.addEventListener('item-select', event => {
+        if (!(event instanceof CustomEvent)) return
+
+        const detail: unknown = event.detail
+
+        if (isRecord(detail) && typeof detail.id === 'string') {
+            void selectItem(detail.id)
+        }
     })
 
     void loadCatalog()
