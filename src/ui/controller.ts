@@ -37,6 +37,7 @@ const nameInput = find<HTMLInputElement>('#name')
 const emailInput = find<HTMLInputElement>('#email')
 const quantityInput = find<HTMLInputElement>('#quantity')
 const commentInput = find<HTMLTextAreaElement>('#comment')
+const commentCount = find<HTMLSpanElement>('#comment-count')
 
 const formFields = {
     name: nameInput,
@@ -512,6 +513,7 @@ async function submitBooking(): Promise<void> {
 
         form.reset()
         quantityInput.value = '1'
+        updateCommentCount()
 
         renderBookings()
 
@@ -615,6 +617,8 @@ function restoreDraft(): void {
         quantityInput.value = draft.quantity
         commentInput.value = draft.comment
 
+        updateCommentCount()
+
         state.selectedItemId = draft.itemId
 
         showBookingStatus('Черновик восстановлен.')
@@ -631,6 +635,7 @@ function handleClearForm(): void {
 
     form.reset()
     quantityInput.value = ''
+    updateCommentCount()
 
     state.selectedItemId = null
 
@@ -649,6 +654,10 @@ function handleClearForm(): void {
             true,
         )
     }
+}
+
+function updateCommentCount(): void {
+    commentCount.textContent = String(commentInput.value.length)
 }
 
 export function startApp(): void {
@@ -685,6 +694,8 @@ export function startApp(): void {
             void submitCancel(id)
         }
     })
+
+    commentInput.addEventListener('input', updateCommentCount)
 
     saveDraftButton.addEventListener('click', handleSaveDraft)
     clearFormButton.addEventListener('click', handleClearForm)
