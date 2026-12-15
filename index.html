@@ -1,16 +1,136 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Старт семестрового проекта</title>
-  </head>
-  <body>
-    <main>
-      <h1>Стартовый проект</h1>
-      <p id="startup-status">Модуль TypeScript ещё не подключён.</p>
-      <p>Задание и требования находятся в README.md.</p>
-    </main>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeamPlay Club</title>
+</head>
+
+<body>
+  <header class="header">
+    <h1 class="header__title">TeamPlay Club</h1>
+    <p class="header__description">
+      Выбирайте тренировки по командным видеоиграм,
+      совершенствуйте навыки и бронируйте места.
+    </p>
+  </header>
+
+  <main class="page">
+    <!-- Каталог тренировок -->
+    <section class="catalog" aria-labelledby="catalog-title">
+      <h2 id="catalog-title">Каталог тренировок</h2>
+
+      <div class="catalog__filters">
+        <label for="search">Поиск по названию</label>
+        <input id="search" type="search" placeholder="Название тренировки" data-testid="search" />
+
+        <label for="category">Категория</label>
+        <select id="category" data-testid="category-filter">
+          <option value="all">Все категории</option>
+          <option value="tactics">Тактики</option>
+          <option value="basics">Основы</option>
+          <option value="match-analysis">Разбор матчей</option>
+        </select>
+
+        <button id="reset-filters" type="button">
+          Сбросить фильтры
+        </button>
+
+        <button id="reload" type="button">
+          Обновить данные
+        </button>
+      </div>
+
+      <p id="catalog-status" role="status" aria-live="polite"></p>
+
+      <p id="filters-status" role="status" aria-live="polite"></p>
+
+      <p id="catalog-count" data-testid="catalog-count" aria-live="polite">
+        Найдено: 0
+      </p>
+
+      <div id="catalog-list" class="catalog__grid" data-testid="catalog-list"></div>
+    </section>
+
+    <!-- Подробности выбранной тренировки -->
+    <section class="details" aria-labelledby="details-title">
+      <h2 id="details-title">О тренировке</h2>
+
+      <div id="item-details" data-testid="item-details">
+        <p>Выберите тренировку из каталога.</p>
+      </div>
+    </section>
+
+    <!-- Форма бронирования -->
+    <section class="booking" aria-labelledby="booking-title">
+      <h2 id="booking-title">Бронирование</h2>
+
+      <p id="selected-item" data-testid="selected-item">
+        Тренировка не выбрана.
+      </p>
+
+      <form id="booking-form" data-testid="booking-form" novalidate>
+        <fieldset id="booking-fields">
+          <legend>Данные заявки</legend>
+
+          <div class="booking__field">
+            <label for="name">Имя</label>
+            <input id="name" name="name" type="text" autocomplete="name" aria-describedby="name-error" required />
+            <p id="name-error" class="booking__error" aria-live="polite"></p>
+          </div>
+
+          <div class="booking__field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" aria-describedby="email-error" required />
+            <p id="email-error" class="booking__error" aria-live="polite"></p>
+          </div>
+
+          <div class="booking__field">
+            <label for="quantity">Количество мест (1–5)</label>
+            <input id="quantity" name="quantity" type="text" inputmode="numeric" value="1"
+              aria-describedby="quantity-error" required />
+            <p id="quantity-error" class="booking__error" aria-live="polite"></p>
+          </div>
+
+          <div class="booking__field">
+            <label for="comment">Комментарий (необязательно)</label>
+            <textarea id="comment" name="comment" rows="3" aria-describedby="comment-error"></textarea>
+            <p id="comment-error" class="booking__error" aria-live="polite"></p>
+          </div>
+
+          <div class="booking__actions">
+            <button id="submit-booking" type="submit" data-testid="submit-booking" disabled>
+              Забронировать
+            </button>
+
+            <button id="save-draft" type="button">
+              Сохранить черновик
+            </button>
+
+            <button id="clear-form" type="button">
+              Очистить форму
+            </button>
+          </div>
+        </fieldset>
+      </form>
+
+      <p id="booking-status" role="status" aria-live="polite" data-testid="booking-status"></p>
+    </section>
+
+    <!-- Журнал заявок -->
+    <section class="history" aria-labelledby="history-title">
+      <h2 id="history-title">Журнал заявок</h2>
+
+      <p id="history-status" role="status" aria-live="polite">
+        Заявок пока нет.
+      </p>
+
+      <div id="bookings-list" class="history__list" data-testid="bookings-list"></div>
+    </section>
+  </main>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
 </html>
