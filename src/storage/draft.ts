@@ -1,6 +1,6 @@
 import { isRecord } from '../domain/validation.ts'
 
-export const DRAFT_KEY = 'teamplay-club:draft'
+export const DRAFT_KEY = 'teamplay-club:draft:defense'
 
 export interface BookingDraft {
     itemId: string | null
