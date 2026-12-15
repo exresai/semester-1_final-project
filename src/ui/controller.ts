@@ -1,4 +1,4 @@
-import type { ItemWithRemaining, Booking, BookingInput } from '../models/types.ts'
+import type { ItemWithRemaining, Booking, BookingInput, BookingStatus } from '../models/types.ts'
 import { getItems, getItem, getBookings, createBooking, cancelBooking } from '../api/client.ts'
 import { ItemCard } from '../components/item-card.ts'
 import { filterItems } from '../domain/filters.ts'
@@ -241,6 +241,10 @@ async function selectItem(id: string): Promise<void> {
     }
 }
 
+function getBookingStatusLabel(status: BookingStatus): string {
+    return status === 'active' ? 'Действует' : 'Отменена'
+}
+
 function renderBookings(): void {
     bookingsList.replaceChildren()
 
@@ -264,7 +268,7 @@ function renderBookings(): void {
         const status = document.createElement('p')
         status.className = `history__status history__status--${booking.status}`
 
-        status.textContent = booking.status === 'active' ? 'Статус: Активна' : 'Статус: Отменена'
+        status.textContent = `Статус: ${getBookingStatusLabel(booking.status)}`
 
         card.append(title, name, quantity, status)
 
