@@ -341,10 +341,10 @@ async function loadCatalog(): Promise<void> {
             state.items.length === 0 ? 'Каталог тренировок пока пуст.' : 'Каталог успешно загружен.',
         )
     } catch (error) {
-        const explanation = state.loaded ? 'Показаны последние полученные данные.' : 'Нажмите «Обновить данные», чтобы повторить загрузку.'
+        const message = reason(error).replace(/[.!?]+$/, '')
 
         showCatalogStatus(
-            `Не удалось загрузить каталог. ${reason(error)} ${explanation}`,
+            `Не удалось загрузить каталог: ${message}. Повторите попытку.`,
             true,
         )
     } finally {
