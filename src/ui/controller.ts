@@ -669,7 +669,7 @@ export function startApp(): void {
         void loadCatalog()
     })
 
-    catalogList.addEventListener('item-select', event => {
+    catalogList.addEventListener('defense-select', event => {
         if (!(event instanceof CustomEvent)) return
 
         const detail: unknown = event.detail
