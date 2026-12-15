@@ -9,7 +9,7 @@ export function filterItems(
     const normalizedQuery = query.trim().toLowerCase()
 
     return items.filter(item => {
-        const matchesQuery = item.title.toLowerCase().includes(normalizedQuery)
+        const matchesQuery = item.title.toLowerCase().includes(normalizedQuery) || item.description.toLowerCase().includes(normalizedQuery)
 
         const matchesCategory = category === 'all' || item.category === category
 

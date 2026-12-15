@@ -279,3 +279,16 @@ button:disabled {
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 480px) {
+  .booking__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .booking__actions button {
+    width: 100%;
+  }
+}

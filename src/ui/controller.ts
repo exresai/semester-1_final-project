@@ -1,4 +1,4 @@
-import type { ItemWithRemaining, Booking, BookingInput } from '../models/types.ts'
+import type { ItemWithRemaining, Booking, BookingInput, BookingStatus } from '../models/types.ts'
 import { getItems, getItem, getBookings, createBooking, cancelBooking } from '../api/client.ts'
 import { ItemCard } from '../components/item-card.ts'
 import { filterItems } from '../domain/filters.ts'
@@ -37,6 +37,7 @@ const nameInput = find<HTMLInputElement>('#name')
 const emailInput = find<HTMLInputElement>('#email')
 const quantityInput = find<HTMLInputElement>('#quantity')
 const commentInput = find<HTMLTextAreaElement>('#comment')
+const commentCount = find<HTMLSpanElement>('#comment-count')
 
 const formFields = {
     name: nameInput,
@@ -240,6 +241,10 @@ async function selectItem(id: string): Promise<void> {
     }
 }
 
+function getBookingStatusLabel(status: BookingStatus): string {
+    return status === 'active' ? 'Действует' : 'Отменена'
+}
+
 function renderBookings(): void {
     bookingsList.replaceChildren()
 
@@ -263,7 +268,7 @@ function renderBookings(): void {
         const status = document.createElement('p')
         status.className = `history__status history__status--${booking.status}`
 
-        status.textContent = booking.status === 'active' ? 'Статус: Активна' : 'Статус: Отменена'
+        status.textContent = `Статус: ${getBookingStatusLabel(booking.status)}`
 
         card.append(title, name, quantity, status)
 
@@ -336,10 +341,10 @@ async function loadCatalog(): Promise<void> {
             state.items.length === 0 ? 'Каталог тренировок пока пуст.' : 'Каталог успешно загружен.',
         )
     } catch (error) {
-        const explanation = state.loaded ? 'Показаны последние полученные данные.' : 'Нажмите «Обновить данные», чтобы повторить загрузку.'
+        const message = reason(error).replace(/[.!?]+$/, '')
 
         showCatalogStatus(
-            `Не удалось загрузить каталог. ${reason(error)} ${explanation}`,
+            `Не удалось загрузить каталог: ${message}. Повторите попытку.`,
             true,
         )
     } finally {
@@ -512,6 +517,7 @@ async function submitBooking(): Promise<void> {
 
         form.reset()
         quantityInput.value = '1'
+        updateCommentCount()
 
         renderBookings()
 
@@ -615,6 +621,8 @@ function restoreDraft(): void {
         quantityInput.value = draft.quantity
         commentInput.value = draft.comment
 
+        updateCommentCount()
+
         state.selectedItemId = draft.itemId
 
         showBookingStatus('Черновик восстановлен.')
@@ -631,6 +639,7 @@ function handleClearForm(): void {
 
     form.reset()
     quantityInput.value = ''
+    updateCommentCount()
 
     state.selectedItemId = null
 
@@ -651,6 +660,10 @@ function handleClearForm(): void {
     }
 }
 
+function updateCommentCount(): void {
+    commentCount.textContent = String(commentInput.value.length)
+}
+
 export function startApp(): void {
     search.addEventListener('input', handleSearch)
     category.addEventListener('change', handleCategory)
@@ -660,7 +673,7 @@ export function startApp(): void {
         void loadCatalog()
     })
 
-    catalogList.addEventListener('item-select', event => {
+    catalogList.addEventListener('defense-select', event => {
         if (!(event instanceof CustomEvent)) return
 
         const detail: unknown = event.detail
@@ -685,6 +698,8 @@ export function startApp(): void {
             void submitCancel(id)
         }
     })
+
+    commentInput.addEventListener('input', updateCommentCount)
 
     saveDraftButton.addEventListener('click', handleSaveDraft)
     clearFormButton.addEventListener('click', handleClearForm)
